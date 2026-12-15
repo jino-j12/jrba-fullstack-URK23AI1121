@@ -25,3 +25,53 @@ def test_health(client):
 
 def test_quote_weekday_morning():
     assert pricing.quote(400, "2026-12-14", 7, 1)["total"] == 472
+
+
+# ---- GET /api/quote (Task 4) ----
+# AI-assisted (Claude Code)
+def quote_url(court_id=3, date="2026-12-14", start_hour=7, hours=1):
+    return f"/api/quote?court_id={court_id}&date={date}&start_hour={start_hour}&hours={hours}"
+
+
+def test_quote_endpoint_is_public_and_follows_the_contract(client):
+    # Badminton Court 1, Monday 7 AM, 1 hour: not peak, not a weekend. No login needed.
+    response = client.get(quote_url())
+    assert response.status_code == 200
+    data = response.get_json()
+    assert set(data) == {"court_id", "date", "start_hour", "hours", "lines", "subtotal", "gst", "total"}
+    assert (data["court_id"], data["date"], data["start_hour"], data["hours"]) == (3, "2026-12-14", 7, 1)
+    assert data["lines"] == [{"hour": 7, "rate": 400}]
+    assert (data["subtotal"], data["gst"], data["total"]) == (400, 72, 472)
+
+
+def test_quote_unknown_or_inactive_court_is_404(client):
+    for court_id in (99, 6):          # 6 exists but is not active
+        response = client.get(quote_url(court_id=court_id))
+        assert response.status_code == 404
+        assert response.get_json() == {"error": "Court not found"}
+
+
+def test_quote_validation_errors_name_every_wrong_field(client):
+    response = client.get("/api/quote")
+    assert response.status_code == 400
+    assert response.get_json()["error"] == "Validation failed"
+    assert set(response.get_json()["details"]) == {"court_id", "date", "start_hour", "hours"}
+
+    response = client.get("/api/quote?court_id=abc&date=2026-02-30&start_hour=5&hours=4")
+    assert response.status_code == 400
+    assert set(response.get_json()["details"]) == {"court_id", "date", "start_hour", "hours"}
+
+
+def test_quote_huge_or_odd_numbers_are_400_not_500(client):
+    response = client.get(quote_url(court_id="99999999999999999999", start_hour="1" + "0" * 30))
+    assert response.status_code == 400
+    assert set(response.get_json()["details"]) == {"court_id", "start_hour"}
+    for bad in ("-1", "1.5", "+7", " 7", "0x7", ""):
+        assert client.get(quote_url(start_hour=bad)).status_code == 400
+
+
+def test_quote_needs_the_start_hour_parameter_from_the_contract(client):
+    # The contract name is start_hour. A request that says "start" is a validation error.
+    response = client.get("/api/quote?court_id=1&date=2026-12-12&start=18&hours=2")
+    assert response.status_code == 400
+    assert "start_hour" in response.get_json()["details"]

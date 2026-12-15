@@ -477,6 +477,61 @@ def admin_bookings():
     return jsonify({"count": len(bookings), "bookings": bookings})
 
 
+# ---- price quote (Task 4) ----
+
+
+def query_int(value, low, high):
+    """A whole number written with 1 to 9 digits and between low and high, else None."""
+    if value is None or not re.fullmatch(r"[0-9]{1,9}", value):
+        return None   # also stops huge numbers from reaching SQLite
+    number = int(value)
+    return number if low <= number <= high else None
+
+
+# AI-assisted (Claude Code)
+@app.route("/api/quote")
+def get_quote():
+    # Public. The same rules as POST /api/bookings, but the values arrive as text.
+    court_id = query_int(request.args.get("court_id"), 1, 999999999)
+    start_hour = query_int(request.args.get("start_hour"), 6, 21)
+    hours = query_int(request.args.get("hours"), 1, 3)
+    date = request.args.get("date")
+
+    details = {}
+    if court_id is None:
+        details["court_id"] = "court_id must be a whole number"
+    date_problem = validate_date(date)
+    if date_problem:
+        details["date"] = date_problem
+    if start_hour is None:
+        details["start_hour"] = "start_hour must be a number from 6 to 21"
+    if hours is None:
+        details["hours"] = "hours must be a number from 1 to 3"
+    if details:
+        return validation_failed(details)
+
+    with closing(get_db()) as db:
+        court = get_active_court(db, court_id)
+    if court is None:
+        return jsonify({"error": "Court not found"}), 404
+
+    slot_problem = pricing.check_slot(start_hour, hours)
+    if slot_problem:
+        return validation_failed({"slot": slot_problem})
+
+    quote = pricing.quote(court["price_per_hour"], date, start_hour, hours)
+    return jsonify({
+        "court_id": court_id,
+        "date": date,
+        "start_hour": start_hour,
+        "hours": hours,
+        "lines": quote["lines"],
+        "subtotal": quote["subtotal"],
+        "gst": quote["gst"],
+        "total": quote["total"],
+    })
+
+
 # Top-level (not inside __main__) so gunicorn on the live host also builds the database.
 if not os.path.exists(DATABASE_PATH):
     init_db()
