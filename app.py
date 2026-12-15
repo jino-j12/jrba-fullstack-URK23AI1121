@@ -273,6 +273,57 @@ def register():
     return jsonify({"user": user_json(user)}), 201
 
 
+# Checked when the email is unknown, so a wrong email takes as long as a wrong password.
+DUMMY_PASSWORD_HASH = generate_password_hash("not-a-real-password")
+
+
+# AI-assisted (Claude Code)
+@app.route("/api/auth/login", methods=["POST"])
+def login():
+    data = json_body()
+    if data is None:
+        return body_not_json()
+
+    email = data.get("email")
+    password = data.get("password")
+    details = {}
+    if not isinstance(email, str) or not email.strip():
+        details["email"] = "email is required"
+    if not isinstance(password, str) or not password:
+        details["password"] = "password is required"
+    if details:
+        return validation_failed(details)
+
+    with closing(get_db()) as db:
+        user = db.execute(
+            "SELECT id, name, email, role, password_hash FROM users WHERE email = ?",
+            (email.strip().lower(),),
+        ).fetchone()
+
+    password_ok = check_password_hash(
+        user["password_hash"] if user is not None else DUMMY_PASSWORD_HASH, password
+    )
+    if user is None or not password_ok:
+        # The same message for a wrong email and a wrong password.
+        return jsonify({"error": "Invalid email or password"}), 401
+
+    session.clear()
+    session["user_id"] = user["id"]
+    return jsonify({"user": user_json(user)})
+
+
+@app.route("/api/auth/logout", methods=["POST"])
+def logout():
+    session.clear()
+    return jsonify({"status": "logged out"})
+
+
+@app.route("/api/auth/me")
+@login_required
+def me():
+    return jsonify({"user": user_json(g.user)})
+
+
 # Top-level (not inside __main__) so gunicorn on the live host also builds the database.
 if not os.path.exists(DATABASE_PATH):
     init_db()
