@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<!-- AI-assisted (Claude Code) -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aadukalam Sports Arena - Book a court</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <h1>Aadukalam Sports Arena</h1>
+    <p>Salem &middot; open 6 AM to 10 PM</p>
+  </header>
+
+  <main>
+    <p id="message" role="status" aria-live="polite"></p>
+
+    <section class="card" aria-labelledby="account-heading">
+      <h2 id="account-heading">Account</h2>
+
+      <p id="user-info" hidden></p>
+      <button type="button" id="logout-btn" hidden>Log out</button>
+
+      <div id="auth-forms" class="forms">
+        <form id="login-form" novalidate>
+          <h3>Log in</h3>
+          <label for="login-email">Email</label>
+          <input type="email" id="login-email" name="email" autocomplete="username">
+          <label for="login-password">Password</label>
+          <input type="password" id="login-password" name="password" autocomplete="current-password">
+          <button type="submit">Log in</button>
+        </form>
+
+        <form id="register-form" novalidate>
+          <h3>Register</h3>
+          <label for="reg-name">Name</label>
+          <input type="text" id="reg-name" name="name" autocomplete="name">
+          <label for="reg-email">Email</label>
+          <input type="email" id="reg-email" name="email" autocomplete="email">
+          <label for="reg-password">Password (8+ characters, a letter and a digit)</label>
+          <input type="password" id="reg-password" name="password" autocomplete="new-password">
+          <button type="submit">Register</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="book-heading">
+      <h2 id="book-heading">Book a court</h2>
+
+      <div class="pickers">
+        <div>
+          <label for="court-select">Court</label>
+          <select id="court-select"></select>
+        </div>
+        <div>
+          <label for="date-input">Date</label>
+          <input type="date" id="date-input">
+        </div>
+        <div>
+          <label for="hours-select">Hours</label>
+          <select id="hours-select">
+            <option value="1">1 hour</option>
+            <option value="2">2 hours</option>
+            <option value="3">3 hours</option>
+          </select>
+        </div>
+      </div>
+
+      <h3 id="slots-heading">Pick a start time</h3>
+      <div id="slots" role="group" aria-labelledby="slots-heading">Loading...</div>
+
+      <p id="quote"></p>
+
+      <button type="button" id="book-btn">Book</button>
+    </section>
+
+    <section class="card" aria-labelledby="mine-heading">
+      <h2 id="mine-heading">My bookings</h2>
+      <p id="my-bookings-note">Log in to see your bookings.</p>
+      <ul id="my-bookings"></ul>
+    </section>
+  </main>
+
+  <script src="/static/quote.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

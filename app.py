@@ -94,6 +94,12 @@ def health():
     return jsonify({"status": "ok", "env": APP_ENV})
 
 
+@app.route("/")
+def home():
+    # The booking page (static/index.html).
+    return app.send_static_file("index.html")
+
+
 # AI-assisted (Claude Code)
 @app.route("/api/courts")
 def list_courts():

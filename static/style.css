@@ -1,0 +1,165 @@
+/* AI-assisted (Claude Code) */
+/* Mobile first: everything is one column and works at 390 px wide. */
+* { box-sizing: border-box; }
+
+:root {
+  --ink: #1b2430;
+  --muted: #5b6675;
+  --line: #d5dbe3;
+  --bg: #f3f5f8;
+  --card: #ffffff;
+  --brand: #17613a;
+  --brand-dark: #0f4a2b;
+  --free: #17613a;
+  --taken: #8a94a3;
+  --select: #1d4fd7;
+  --error: #b3261e;
+  --error-bg: #fdecea;
+  --ok: #17613a;
+  --ok-bg: #e6f4ea;
+}
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--bg);
+}
+
+.site-header {
+  background: var(--brand);
+  color: #fff;
+  padding: 16px;
+}
+.site-header h1 { margin: 0; font-size: 1.4rem; }
+.site-header p { margin: 4px 0 0; opacity: 0.9; }
+
+main {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 12px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+  margin: 12px 0;
+}
+.card h2 { margin: 0 0 10px; font-size: 1.2rem; }
+.card h3 { margin: 12px 0 8px; font-size: 1rem; }
+
+label {
+  display: block;
+  margin: 10px 0 4px;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+input, select {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  font: inherit;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+button {
+  min-height: 44px;
+  padding: 8px 16px;
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  background: var(--brand);
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+button:hover:not(:disabled) { background: var(--brand-dark); }
+button:disabled { cursor: not-allowed; }
+button:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 3px solid var(--select);
+  outline-offset: 2px;
+}
+
+form button { margin-top: 12px; width: 100%; }
+#book-btn { margin-top: 12px; width: 100%; }
+#logout-btn { background: #5b6675; }
+
+.forms { display: grid; gap: 16px; }
+.pickers { display: grid; gap: 4px; }
+
+#user-info { margin: 0 0 10px; font-weight: 600; overflow-wrap: anywhere; }
+#user-info[hidden], #logout-btn[hidden], .forms[hidden] { display: none; }
+
+/* The messages: a calm box that is always the same place on the page. */
+#message {
+  margin: 12px 0 0;
+  padding: 0;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+#message:not(:empty) { padding: 10px 12px; }
+#message.error { color: var(--error); background: var(--error-bg); border: 1px solid var(--error); }
+#message.success { color: var(--ok); background: var(--ok-bg); border: 1px solid var(--ok); }
+
+/* The 16 slot buttons: 4 across on a phone. */
+#slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 8px;
+  min-height: 44px;
+}
+#slots button {
+  padding: 8px 4px;
+  color: var(--free);
+  background: #fff;
+  border: 2px solid var(--free);
+}
+#slots button.available:hover { background: #e6f4ea; }
+#slots button.booked {
+  color: var(--taken);
+  background: #e9ecf0;
+  border-color: #c5ccd6;
+  text-decoration: line-through;
+}
+#slots button.selected {
+  color: #fff;
+  background: var(--select);
+  border-color: var(--select);
+}
+
+#quote { min-height: 1.4em; margin: 12px 0 0; color: var(--muted); }
+
+#my-bookings { list-style: none; margin: 0; padding: 0; }
+#my-bookings li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+#my-bookings li:first-child { border-top: 0; }
+#my-bookings .booking-text { flex: 1 1 200px; }
+#my-bookings .status { font-weight: 700; text-transform: capitalize; }
+#my-bookings .status-booked { color: var(--ok); }
+#my-bookings .status-cancelled { color: var(--taken); }
+#my-bookings .cancel-btn { background: var(--error); }
+#my-bookings .cancel-btn:hover:not(:disabled) { background: #8c1d18; }
+
+@media (min-width: 640px) {
+  .forms { grid-template-columns: 1fr 1fr; }
+  .pickers { grid-template-columns: 2fr 1.2fr 1fr; gap: 12px; }
+  form button { width: auto; }
+}
