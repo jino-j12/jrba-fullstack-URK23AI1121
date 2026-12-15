@@ -3,9 +3,10 @@ import re
 import sqlite3
 from contextlib import closing
 from datetime import datetime
+from functools import wraps
 
-from flask import Flask, jsonify, request
-from werkzeug.security import generate_password_hash
+from flask import Flask, g, jsonify, request, session
+from werkzeug.security import check_password_hash, generate_password_hash
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -21,6 +22,10 @@ SEED_PASSWORDS = {
 }
 
 app = Flask(__name__)
+# Task 3 moves the secret to an environment variable; this is the development default.
+app.config["SECRET_KEY"] = "dev-only-secret"
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 
 # AI-assisted (Claude Code)
@@ -151,6 +156,72 @@ def get_slots(court_id):
         taken.update(range(row["start_hour"], row["start_hour"] + row["hours"]))
     slots = [{"hour": h, "available": h not in taken} for h in range(6, 22)]
     return jsonify({"court_id": court_id, "date": date, "slots": slots})
+
+
+# ---- login helpers (Task 2) ----
+
+
+# AI-assisted (Claude Code)
+def json_body():
+    """Return the request body as a dict, or None if it is not a JSON object."""
+    data = request.get_json(silent=True)
+    return data if isinstance(data, dict) else None
+
+
+def body_not_json():
+    return jsonify({"error": "Request body must be JSON"}), 400
+
+
+def validation_failed(details):
+    return jsonify({"error": "Validation failed", "details": details}), 400
+
+
+def user_json(row):
+    """The only user fields the API ever returns - never password_hash."""
+    return {"id": row["id"], "name": row["name"], "email": row["email"], "role": row["role"]}
+
+
+# AI-assisted (Claude Code)
+def load_current_user():
+    """Return the logged-in user's row, or None. A session for a deleted user is cleared."""
+    user_id = session.get("user_id")
+    if user_id is None:
+        return None
+    with closing(get_db()) as db:
+        user = db.execute(
+            "SELECT id, name, email, role FROM users WHERE id = ?", (user_id,)
+        ).fetchone()
+    if user is None:
+        session.clear()
+    return user
+
+
+# AI-assisted (Claude Code)
+def login_required(view):
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        user = load_current_user()
+        if user is None:
+            return jsonify({"error": "Login required"}), 401
+        g.user = user
+        return view(*args, **kwargs)
+
+    return wrapper
+
+
+# AI-assisted (Claude Code)
+def staff_required(view):
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        user = load_current_user()
+        if user is None:
+            return jsonify({"error": "Login required"}), 401
+        if user["role"] != "staff":
+            return jsonify({"error": "Staff only"}), 403
+        g.user = user
+        return view(*args, **kwargs)
+
+    return wrapper
 
 
 # Top-level (not inside __main__) so gunicorn on the live host also builds the database.
