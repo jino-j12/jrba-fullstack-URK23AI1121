@@ -92,6 +92,23 @@ def list_courts():
     return jsonify({"count": len(courts), "courts": courts})
 
 
+def get_active_court(db, court_id):
+    """Return the active court as a Row, or None (inactive courts count as not found)."""
+    return db.execute(
+        "SELECT id, name, sport, price_per_hour FROM courts WHERE id = ? AND is_active = 1",
+        (court_id,),
+    ).fetchone()
+
+
+@app.route("/api/courts/<int:court_id>")
+def get_court(court_id):
+    with closing(get_db()) as db:
+        court = get_active_court(db, court_id)
+    if court is None:
+        return jsonify({"error": "Court not found"}), 404
+    return jsonify(dict(court))
+
+
 # Top-level (not inside __main__) so gunicorn on the live host also builds the database.
 if not os.path.exists(DATABASE_PATH):
     init_db()
