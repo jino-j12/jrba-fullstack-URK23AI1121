@@ -288,11 +288,115 @@
     }
   });
 
-  // ---- my bookings (added in the next step) ----
+  // ---- my bookings ----
 
-  async function loadMyBookings() {}
+  function clearMyBookings() {
+    el.myBookings.replaceChildren();
+    el.myBookingsNote.textContent = "Log in to see your bookings.";
+    el.myBookingsNote.hidden = false;
+  }
 
-  function clearMyBookings() {}
+  function renderMyBookings(bookings) {
+    const items = bookings.map((booking) => {
+      const item = document.createElement("li");
+      item.dataset.id = String(booking.id);
+
+      const text = document.createElement("span");
+      text.className = "booking-text";
+      // Court, date, time and amount - all set with textContent.
+      text.textContent =
+        "#" + booking.id + " \u00b7 " + booking.court_name + " \u00b7 " + booking.play_date +
+        " \u00b7 " + slotLabel(booking.start_hour) + "\u2013" + slotLabel(booking.start_hour + booking.hours) +
+        " \u00b7 " + formatRupees(booking.amount);
+      item.appendChild(text);
+
+      const status = document.createElement("span");
+      status.className = "status status-" + booking.status;
+      status.textContent = booking.status;
+      item.appendChild(status);
+
+      if (booking.status === "booked") {
+        const cancel = document.createElement("button");
+        cancel.type = "button";
+        cancel.className = "cancel-btn";
+        cancel.textContent = "Cancel";
+        cancel.setAttribute("aria-label", "Cancel booking #" + booking.id);
+        item.appendChild(cancel);
+      }
+      return item;
+    });
+
+    el.myBookings.replaceChildren(...items);
+    el.myBookingsNote.textContent = "You have no bookings yet.";
+    el.myBookingsNote.hidden = items.length > 0;
+  }
+
+  async function loadMyBookings() {
+    if (currentUser === null) {
+      clearMyBookings();
+      return;
+    }
+    try {
+      const data = await api("/api/bookings/mine");
+      renderMyBookings(data.bookings);
+    } catch (err) {
+      showFailure(err);
+    }
+  }
+
+  // Cancel button on a booking (one listener for the whole list).
+  el.myBookings.addEventListener("click", async (event) => {
+    const button = event.target.closest(".cancel-btn");
+    if (!button) {
+      return;
+    }
+    const id = button.closest("li").dataset.id;
+    button.disabled = true;
+    try {
+      const booking = await postJson("/api/bookings/" + encodeURIComponent(id) + "/cancel", {});
+      setMessage("Cancelled booking #" + booking.id + ".", "success");
+    } catch (err) {
+      showFailure(err);
+    }
+    // Refresh both lists so the page matches the server (also after an error).
+    await Promise.all([loadSlots(true), loadMyBookings()]);
+  });
+
+  // ---- booking ----
+
+  el.bookBtn.addEventListener("click", async () => {
+    setMessage("");
+    if (!el.courtSelect.value || !el.dateInput.value) {
+      setMessage("Choose a court and a date first.", "error");
+      return;
+    }
+    if (selectedHour === null) {
+      setMessage("Choose a free start time first.", "error");
+      return;
+    }
+
+    // The body has no amount: the server works out the price.
+    const body = {
+      court_id: Number(el.courtSelect.value),
+      date: el.dateInput.value,
+      start_hour: selectedHour,
+      hours: Number(el.hoursSelect.value),
+    };
+
+    el.bookBtn.disabled = true;
+    try {
+      const booking = await postJson("/api/bookings", body);
+      setMessage("Booked! Booking #" + booking.id + " \u2014 " + formatRupees(booking.amount), "success");
+      await Promise.all([loadSlots(true), loadMyBookings()]);
+    } catch (err) {
+      showFailure(err);
+      if (err.status === 409) {
+        await loadSlots(true);   // someone else took it: show what is free now
+      }
+    } finally {
+      el.bookBtn.disabled = false;
+    }
+  });
 
   // ---- start ----
 
