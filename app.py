@@ -419,6 +419,29 @@ def my_bookings():
     return jsonify({"count": len(bookings), "bookings": bookings})
 
 
+# AI-assisted (Claude Code)
+@app.route("/api/bookings/<int:booking_id>/cancel", methods=["POST"])
+@login_required
+def cancel_booking(booking_id):
+    with closing(get_db()) as db:
+        booking = db.execute(BOOKING_SELECT + " WHERE b.id = ?", (booking_id,)).fetchone()
+        if booking is None:
+            return jsonify({"error": "Booking not found"}), 404
+        # Only the owner or a staff user may cancel.
+        if booking["user_id"] != g.user["id"] and g.user["role"] != "staff":
+            return jsonify({"error": "Not your booking"}), 403
+        # The status test is in the UPDATE too, so two cancels at once cannot both succeed.
+        cursor = db.execute(
+            "UPDATE bookings SET status = 'cancelled' WHERE id = ? AND status = 'booked'",
+            (booking_id,),
+        )
+        db.commit()
+        if cursor.rowcount == 0:
+            return jsonify({"error": "Booking already cancelled"}), 409
+        booking = db.execute(BOOKING_SELECT + " WHERE b.id = ?", (booking_id,)).fetchone()
+    return jsonify(dict(booking))
+
+
 # Top-level (not inside __main__) so gunicorn on the live host also builds the database.
 if not os.path.exists(DATABASE_PATH):
     init_db()
