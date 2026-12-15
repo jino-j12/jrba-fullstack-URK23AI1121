@@ -76,6 +76,22 @@ def health():
     return jsonify({"status": "ok", "env": "development"})
 
 
+# AI-assisted (Claude Code)
+@app.route("/api/courts")
+def list_courts():
+    # Active courts only, sorted by id. ?sport= is a whole-value match ignoring case.
+    sql = "SELECT id, name, sport, price_per_hour FROM courts WHERE is_active = 1"
+    params = []
+    sport = request.args.get("sport")
+    if sport is not None:
+        sql += " AND LOWER(sport) = LOWER(?)"
+        params.append(sport)
+    sql += " ORDER BY id"
+    with closing(get_db()) as db:
+        courts = [dict(row) for row in db.execute(sql, params).fetchall()]
+    return jsonify({"count": len(courts), "courts": courts})
+
+
 # Top-level (not inside __main__) so gunicorn on the live host also builds the database.
 if not os.path.exists(DATABASE_PATH):
     init_db()
