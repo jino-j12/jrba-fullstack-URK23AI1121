@@ -70,6 +70,12 @@ def handle_server_error(error):
 # ---- routes ----
 
 
+@app.route("/api/health")
+def health():
+    # Task 3 will replace "development" with the APP_ENV setting.
+    return jsonify({"status": "ok", "env": "development"})
+
+
 # Top-level (not inside __main__) so gunicorn on the live host also builds the database.
 if not os.path.exists(DATABASE_PATH):
     init_db()
