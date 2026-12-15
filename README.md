@@ -35,3 +35,40 @@ The app reads these three settings from the environment. They are not read from 
 Set them in PowerShell with `$env:APP_ENV="production"; python app.py`, or on Mac/Linux with
 `APP_ENV=production python app.py`. Without a `SECRET_KEY`, production stops with
 `RuntimeError: SECRET_KEY must be set in production`.
+
+## API endpoints
+
+All bodies and answers are JSON. Errors look like `{"error": "..."}`, and field problems add `"details"`.
+
+| Method | Path | Who | What it does | Main answers |
+|---|---|---|---|---|
+| GET | `/` | public | The booking page | 200 |
+| GET | `/api/health` | public | `{"status": "ok", "env": ...}` | 200 |
+| GET | `/api/courts` | public | Active courts, `?sport=` filters | 200 |
+| GET | `/api/courts/<id>` | public | One court | 200, 404 |
+| GET | `/api/courts/<id>/slots?date=YYYY-MM-DD` | public | Hours 6 to 21 with `available` true/false | 200, 400, 404 |
+| GET | `/api/quote?court_id&date&start_hour&hours` | public | Price breakdown: `lines`, `subtotal`, `gst`, `total` | 200, 400, 404 |
+| POST | `/api/auth/register` | public | Create a customer account and log in | 201, 400, 409 |
+| POST | `/api/auth/login` | public | Log in (sets the session cookie) | 200, 400, 401 |
+| POST | `/api/auth/logout` | public | Log out | 200 |
+| GET | `/api/auth/me` | logged in | The current user | 200, 401 |
+| POST | `/api/bookings` | logged in | Book a court; the server works out the amount | 201, 400, 404, 409 |
+| GET | `/api/bookings/mine` | logged in | My bookings (all statuses) | 200, 401 |
+| POST | `/api/bookings/<id>/cancel` | owner or staff | Cancel a booking | 200, 403, 404, 409 |
+| GET | `/api/admin/bookings?date=` | staff | Every booking for a day | 200, 401, 403 |
+
+## Pricing rules
+
+1 to 3 hours per booking, open 06:00 to 22:00. An hour that starts at 18:00 or later costs 25% more
+(peak). Saturday and Sunday add 100 per hour after the peak step. GST is 18% of the subtotal, rounded
+half up to whole rupees.
+
+## Tests
+
+```
+python -m pytest -v
+node --test tests/quote.test.js
+```
+
+The tests use their own database (`test_arena.db`), never `arena.db`. The six quote bugs and their
+tests are in [BUGS.md](BUGS.md).
