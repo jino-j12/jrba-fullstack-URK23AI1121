@@ -27,3 +27,13 @@ test("formatRupees keeps the rupee sign and Indian grouping", () => {
   assert.strictEqual(q.formatRupees(3540), "₹3,540");
   assert.strictEqual(q.formatRupees(125000), "₹1,25,000");
 });
+
+// AI-assisted (Claude Code)
+test("T6: todayISO gives the Indian date, not the UTC date", () => {
+  // 20:00 UTC on 12 Dec is 01:30 on 13 Dec in India.
+  assert.strictEqual(q.todayISO(new Date("2026-12-12T20:00:00Z")), "2026-12-13");
+  // 18:29 UTC is still 23:59 on the same day in India.
+  assert.strictEqual(q.todayISO(new Date("2026-12-12T18:29:00Z")), "2026-12-12");
+  // Midday needs no shift.
+  assert.strictEqual(q.todayISO(new Date("2026-12-12T06:00:00Z")), "2026-12-12");
+});

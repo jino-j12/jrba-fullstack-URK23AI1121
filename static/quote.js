@@ -4,7 +4,9 @@
 function todayISO(now) {
   // Today's date in India as YYYY-MM-DD - the default value of the date box
   now = now || new Date();
-  return now.toISOString().slice(0, 10);
+  // India is UTC+05:30 all year (no daylight saving), so shift the clock and read the UTC fields.
+  const india = new Date(now.getTime() + 330 * 60 * 1000);
+  return india.toISOString().slice(0, 10);
 }
 
 function slotLabel(hour) {
