@@ -4,7 +4,7 @@ Aadukalam Sports Arena - a booking app: customers register, log in, pick a court
 see the free hours, book and cancel; staff can list every booking for a day.
 Flask + sqlite3 on the server, plain HTML / CSS / JavaScript in the browser.
 
-**Live link:** _not deployed yet - to be added after deployment_
+**Live link:** https://jrba-fullstack-urk23ai1121.onrender.com
 
 ## How to run
 
