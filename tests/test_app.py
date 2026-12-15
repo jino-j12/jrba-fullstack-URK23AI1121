@@ -75,3 +75,15 @@ def test_quote_needs_the_start_hour_parameter_from_the_contract(client):
     response = client.get("/api/quote?court_id=1&date=2026-12-12&start=18&hours=2")
     assert response.status_code == 400
     assert "start_hour" in response.get_json()["details"]
+
+# ---- Fix tests: one per starter bug ----
+# AI-assisted (Claude Code)
+def test_t3_peak_pricing_starts_at_18_00(client):
+    # 18:00 is already peak (+25%); 17:00 is not.
+    assert pricing.is_peak(18) is True
+    assert pricing.is_peak(17) is False
+    # PDF check row 1: Turf A, Saturday 12 Dec 2026, 18:00-20:00, 2 hours.
+    # Both hours are peak and on a weekend, so each costs 1600.
+    data = client.get(quote_url(court_id=1, date="2026-12-12", start_hour=18, hours=2)).get_json()
+    assert [line["rate"] for line in data["lines"]] == [1600, 1600]
+    assert (data["subtotal"], data["gst"], data["total"]) == (3200, 576, 3776)
