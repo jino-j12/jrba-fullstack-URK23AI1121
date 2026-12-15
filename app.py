@@ -442,6 +442,26 @@ def cancel_booking(booking_id):
     return jsonify(dict(booking))
 
 
+# AI-assisted (Claude Code)
+@app.route("/api/admin/bookings")
+@staff_required
+def admin_bookings():
+    date = request.args.get("date")
+    problem = validate_date(date)
+    if problem:
+        return validation_failed({"date": problem})
+    with closing(get_db()) as db:
+        rows = db.execute(
+            "SELECT b.id, b.user_id, u.name AS customer_name, b.court_id, c.name AS court_name, "
+            "b.play_date, b.start_hour, b.hours, b.amount, b.status "
+            "FROM bookings b JOIN courts c ON c.id = b.court_id JOIN users u ON u.id = b.user_id "
+            "WHERE b.play_date = ? ORDER BY b.court_id, b.start_hour, b.id",
+            (date,),
+        ).fetchall()
+    bookings = [dict(row) for row in rows]
+    return jsonify({"count": len(bookings), "bookings": bookings})
+
+
 # Top-level (not inside __main__) so gunicorn on the live host also builds the database.
 if not os.path.exists(DATABASE_PATH):
     init_db()
