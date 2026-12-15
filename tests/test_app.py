@@ -87,3 +87,18 @@ def test_t3_peak_pricing_starts_at_18_00(client):
     data = client.get(quote_url(court_id=1, date="2026-12-12", start_hour=18, hours=2)).get_json()
     assert [line["rate"] for line in data["lines"]] == [1600, 1600]
     assert (data["subtotal"], data["gst"], data["total"]) == (3200, 576, 3776)
+
+# AI-assisted (Claude Code)
+def test_t4_arena_can_be_booked_until_22_00(client):
+    # A booking may END at 22:00. The last 1-hour slot starts at 21:00.
+    assert pricing.check_slot(21, 1) is None
+    assert pricing.check_slot(20, 2) is None
+    assert pricing.check_slot(21, 2) == "Arena closes at 22:00"
+    # PDF check row 4: court 4 on Tuesday 15 Dec 2026 at 21:00 for 1 hour (peak, so 400 + 25%)
+    data = client.get(quote_url(court_id=4, date="2026-12-15", start_hour=21, hours=1)).get_json()
+    assert data["lines"] == [{"hour": 21, "rate": 500}]
+    assert data["total"] == 590
+    # PDF check row 5: 20:00 for 3 hours would end at 23:00, so it is refused.
+    response = client.get(quote_url(court_id=3, date="2026-12-14", start_hour=20, hours=3))
+    assert response.status_code == 400
+    assert response.get_json()["details"] == {"slot": "Arena closes at 22:00"}
