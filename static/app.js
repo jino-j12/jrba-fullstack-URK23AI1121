@@ -20,6 +20,7 @@
     dateInput: document.getElementById("date-input"),
     hoursSelect: document.getElementById("hours-select"),
     slots: document.getElementById("slots"),
+    quote: document.getElementById("quote"),
     bookBtn: document.getElementById("book-btn"),
     myBookings: document.getElementById("my-bookings"),
     myBookingsNote: document.getElementById("my-bookings-note"),
@@ -118,6 +119,39 @@
     }
   }
 
+  // ---- price quote ----
+
+  // AI-assisted (Claude Code)
+  let quoteRequestId = 0;      // lets us ignore a slow quote that is no longer wanted
+
+  function clearQuote() {
+    quoteRequestId += 1;
+    el.quote.textContent = "";
+  }
+
+  // The server works out the price; the page only shows it (buildQuoteUrl and quoteSummary are in quote.js).
+  async function updateQuote() {
+    if (selectedHour === null || !el.courtSelect.value || !el.dateInput.value) {
+      clearQuote();
+      return;
+    }
+    quoteRequestId += 1;
+    const requestId = quoteRequestId;
+    el.quote.textContent = "Loading...";
+    try {
+      const quote = await api(
+        buildQuoteUrl(el.courtSelect.value, el.dateInput.value, selectedHour, Number(el.hoursSelect.value))
+      );
+      if (requestId === quoteRequestId) {
+        el.quote.textContent = quoteSummary(quote);
+      }
+    } catch (err) {
+      if (requestId === quoteRequestId) {
+        el.quote.textContent = err.message;
+      }
+    }
+  }
+
   // ---- slots ----
 
   function renderSlots(slots) {
@@ -142,6 +176,7 @@
       slotsRequestId += 1;
       slotsKey = null;
       selectedHour = null;
+      clearQuote();
       el.slots.textContent = "Choose a court and a date to see the free hours.";
       return;
     }
@@ -154,6 +189,7 @@
     slotsRequestId += 1;
     const requestId = slotsRequestId;
     selectedHour = null;
+    clearQuote();
     el.slots.textContent = "Loading...";
 
     try {
@@ -186,12 +222,14 @@
     button.classList.add("selected");
     button.setAttribute("aria-pressed", "true");
     selectedHour = Number(button.dataset.hour);
+    updateQuote();
   });
 
   // Reload the slots whenever the court or the date changes.
   for (const eventName of ["change", "input"]) {
     el.courtSelect.addEventListener(eventName, () => loadSlots(false));
     el.dateInput.addEventListener(eventName, () => loadSlots(false));
+    el.hoursSelect.addEventListener(eventName, updateQuote);
   }
 
   // ---- who is logged in ----
