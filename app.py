@@ -224,6 +224,55 @@ def staff_required(view):
     return wrapper
 
 
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+# AI-assisted (Claude Code)
+@app.route("/api/auth/register", methods=["POST"])
+def register():
+    data = json_body()
+    if data is None:
+        return body_not_json()
+
+    details = {}
+    name = data.get("name")
+    if not isinstance(name, str) or not 2 <= len(name.strip()) <= 60:
+        details["name"] = "name must be 2 to 60 characters"
+    email = data.get("email")
+    if not isinstance(email, str) or not EMAIL_PATTERN.match(email.strip()):
+        details["email"] = "email must be a valid email address"
+    password = data.get("password")
+    if (
+        not isinstance(password, str)
+        or len(password) < 8
+        or not re.search(r"[A-Za-z]", password)
+        or not re.search(r"[0-9]", password)
+    ):
+        details["password"] = "password must be 8+ characters with a letter and a digit"
+    if details:
+        return validation_failed(details)
+
+    name = name.strip()
+    email = email.strip().lower()
+    # The role is always 'customer' - any "role" in the body is ignored.
+    with closing(get_db()) as db:
+        try:
+            cursor = db.execute(
+                "INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, 'customer')",
+                (name, email, generate_password_hash(password)),
+            )
+            db.commit()
+        except sqlite3.IntegrityError:  # UNIQUE(email), also safe when two requests race
+            return jsonify({"error": "Email already registered"}), 409
+        user = db.execute(
+            "SELECT id, name, email, role FROM users WHERE id = ?", (cursor.lastrowid,)
+        ).fetchone()
+
+    session.clear()
+    session["user_id"] = user["id"]
+    return jsonify({"user": user_json(user)}), 201
+
+
 # Top-level (not inside __main__) so gunicorn on the live host also builds the database.
 if not os.path.exists(DATABASE_PATH):
     init_db()
