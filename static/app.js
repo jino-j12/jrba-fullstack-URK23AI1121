@@ -194,12 +194,114 @@
     el.dateInput.addEventListener(eventName, () => loadSlots(false));
   }
 
+  // ---- who is logged in ----
+
+  function renderAuth() {
+    const loggedIn = currentUser !== null;
+    el.userInfo.hidden = !loggedIn;
+    el.logoutBtn.hidden = !loggedIn;
+    el.authForms.hidden = loggedIn;
+    // textContent: a name like <img src=x onerror=alert(1)> is shown as plain text.
+    el.userInfo.textContent = loggedIn ? "Logged in as " + currentUser.name : "";
+  }
+
+  function sessionEnded() {
+    // The server said 401: we are not logged in (any more).
+    currentUser = null;
+    renderAuth();
+    clearMyBookings();
+  }
+
+  function showFailure(err) {
+    setMessage(err.message, "error");
+    if (err.status === 401) {
+      sessionEnded();
+    }
+  }
+
+  async function loadCurrentUser() {
+    try {
+      const data = await api("/api/auth/me");
+      currentUser = data.user;
+    } catch (err) {
+      currentUser = null;
+      if (err.status !== 401) {   // 401 only means "nobody is logged in yet"
+        setMessage(err.message, "error");
+      }
+    }
+    renderAuth();
+    await loadMyBookings();
+  }
+
+  async function signIn(user) {
+    currentUser = user;
+    el.loginPassword.value = "";
+    el.regName.value = "";
+    el.regEmail.value = "";
+    el.regPassword.value = "";
+    renderAuth();
+    setMessage("");
+    await loadMyBookings();
+  }
+
+  // Login and register: fetch with JSON, no page reload.
+  function handleAuthSubmit(form, path, readBody) {
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const submit = form.querySelector('button[type="submit"]');
+      submit.disabled = true;
+      setMessage("");
+      try {
+        const data = await postJson(path, readBody());
+        await signIn(data.user);
+      } catch (err) {
+        setMessage(err.message, "error");
+      } finally {
+        submit.disabled = false;
+      }
+    });
+  }
+
+  handleAuthSubmit(el.loginForm, "/api/auth/login", () => ({
+    email: el.loginEmail.value,
+    password: el.loginPassword.value,
+  }));
+
+  handleAuthSubmit(el.registerForm, "/api/auth/register", () => ({
+    name: el.regName.value,
+    email: el.regEmail.value,
+    password: el.regPassword.value,
+  }));
+
+  el.logoutBtn.addEventListener("click", async () => {
+    el.logoutBtn.disabled = true;
+    try {
+      await postJson("/api/auth/logout", {});
+      currentUser = null;
+      renderAuth();
+      clearMyBookings();
+      setMessage("Logged out.", "success");
+    } catch (err) {
+      setMessage(err.message, "error");
+    } finally {
+      el.logoutBtn.disabled = false;
+    }
+  });
+
+  // ---- my bookings (added in the next step) ----
+
+  async function loadMyBookings() {}
+
+  function clearMyBookings() {}
+
   // ---- start ----
 
   async function init() {
     el.dateInput.value = todayISO();
+    const userLoaded = loadCurrentUser();   // runs alongside the courts request
     await loadCourts();
     await loadSlots(true);
+    await userLoaded;
   }
 
   init().catch((err) => setMessage(err.message, "error"));
