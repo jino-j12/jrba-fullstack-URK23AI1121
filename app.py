@@ -405,6 +405,20 @@ def create_booking():
     return jsonify(dict(booking)), 201
 
 
+# AI-assisted (Claude Code)
+@app.route("/api/bookings/mine")
+@login_required
+def my_bookings():
+    # Only the logged-in user's bookings (all statuses).
+    with closing(get_db()) as db:
+        rows = db.execute(
+            BOOKING_SELECT + " WHERE b.user_id = ? ORDER BY b.play_date, b.start_hour, b.id",
+            (g.user["id"],),
+        ).fetchall()
+    bookings = [dict(row) for row in rows]
+    return jsonify({"count": len(bookings), "bookings": bookings})
+
+
 # Top-level (not inside __main__) so gunicorn on the live host also builds the database.
 if not os.path.exists(DATABASE_PATH):
     init_db()
