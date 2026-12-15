@@ -8,6 +8,8 @@ from functools import wraps
 from flask import Flask, g, jsonify, request, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
+import pricing
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # Settings come from environment variables (more are added in Task 3).
@@ -322,6 +324,85 @@ def logout():
 @login_required
 def me():
     return jsonify({"user": user_json(g.user)})
+
+
+# AI-assisted (Claude Code)
+BOOKING_SELECT = (
+    "SELECT b.id, b.user_id, b.court_id, c.name AS court_name, b.play_date, "
+    "b.start_hour, b.hours, b.amount, b.status "
+    "FROM bookings b JOIN courts c ON c.id = b.court_id"
+)
+
+
+def is_json_number(value):
+    """True for a JSON whole number. Text and true/false do not count."""
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+# AI-assisted (Claude Code)
+@app.route("/api/bookings", methods=["POST"])
+@login_required
+def create_booking():
+    data = json_body()
+    if data is None:
+        return body_not_json()
+
+    # 1. Check every field's type and range. One entry in details per wrong field.
+    court_id = data.get("court_id")
+    date = data.get("date")
+    start_hour = data.get("start_hour")
+    hours = data.get("hours")
+    details = {}
+    if not is_json_number(court_id):
+        details["court_id"] = "court_id must be a number"
+    if not isinstance(date, str):
+        details["date"] = "date is required (YYYY-MM-DD)"
+    else:
+        problem = validate_date(date)
+        if problem:
+            details["date"] = problem
+    if not is_json_number(start_hour) or not 6 <= start_hour <= 21:
+        details["start_hour"] = "start_hour must be a number from 6 to 21"
+    if not is_json_number(hours) or not 1 <= hours <= 3:
+        details["hours"] = "hours must be a number from 1 to 3"
+    if details:
+        return validation_failed(details)
+
+    with closing(get_db()) as db:
+        court = get_active_court(db, court_id)
+        if court is None:
+            return jsonify({"error": "Court not found"}), 404
+
+        slot_problem = pricing.check_slot(start_hour, hours)
+        if slot_problem:
+            return validation_failed({"slot": slot_problem})
+
+        # The browser never sends the price: the server calculates it.
+        amount = pricing.quote(court["price_per_hour"], date, start_hour, hours)["total"]
+
+        # BEGIN IMMEDIATE takes the write lock before the overlap check, so two requests
+        # for the same slot cannot both pass the check and both insert.
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            clash = db.execute(
+                "SELECT 1 FROM bookings WHERE court_id = ? AND play_date = ? "
+                "AND status = 'booked' AND start_hour < ? AND start_hour + hours > ?",
+                (court_id, date, start_hour + hours, start_hour),
+            ).fetchone()
+            if clash:
+                db.rollback()
+                return jsonify({"error": "Slot already booked"}), 409
+            cursor = db.execute(
+                "INSERT INTO bookings (user_id, court_id, play_date, start_hour, hours, amount) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (g.user["id"], court_id, date, start_hour, hours, amount),
+            )
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        booking = db.execute(BOOKING_SELECT + " WHERE b.id = ?", (cursor.lastrowid,)).fetchone()
+    return jsonify(dict(booking)), 201
 
 
 # Top-level (not inside __main__) so gunicorn on the live host also builds the database.
