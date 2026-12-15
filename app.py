@@ -12,8 +12,17 @@ import pricing
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-# Settings come from environment variables (more are added in Task 3).
+# AI-assisted (Claude Code)
+# Settings come from environment variables.
+APP_ENV = os.environ.get("APP_ENV", "development")
+DEFAULT_SECRET_KEY = "dev-only-secret"
+# An empty SECRET_KEY counts as missing.
+SECRET_KEY = os.environ.get("SECRET_KEY") or DEFAULT_SECRET_KEY
 DATABASE_PATH = os.environ.get("DATABASE_PATH", "arena.db")
+
+# Production refuses to start with a missing or default secret.
+if APP_ENV == "production" and SECRET_KEY == DEFAULT_SECRET_KEY:
+    raise RuntimeError("SECRET_KEY must be set in production")
 
 # Test accounts only - these passwords are meant to be in the code (Task 1, step 9).
 SEED_PASSWORDS = {
@@ -24,10 +33,11 @@ SEED_PASSWORDS = {
 }
 
 app = Flask(__name__)
-# Task 3 moves the secret to an environment variable; this is the development default.
-app.config["SECRET_KEY"] = "dev-only-secret"
+app.config["SECRET_KEY"] = SECRET_KEY
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+if APP_ENV == "production":
+    app.config["SESSION_COOKIE_SECURE"] = True
 
 
 # AI-assisted (Claude Code)
@@ -81,8 +91,7 @@ def handle_server_error(error):
 
 @app.route("/api/health")
 def health():
-    # Task 3 will replace "development" with the APP_ENV setting.
-    return jsonify({"status": "ok", "env": "development"})
+    return jsonify({"status": "ok", "env": APP_ENV})
 
 
 # AI-assisted (Claude Code)
