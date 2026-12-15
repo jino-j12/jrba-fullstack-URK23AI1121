@@ -1,6 +1,8 @@
 import os
+import re
 import sqlite3
 from contextlib import closing
+from datetime import datetime
 
 from flask import Flask, jsonify, request
 from werkzeug.security import generate_password_hash
@@ -100,6 +102,21 @@ def get_active_court(db, court_id):
     ).fetchone()
 
 
+# AI-assisted (Claude Code)
+def validate_date(value):
+    """Return an error message, or None if value is a real YYYY-MM-DD calendar date."""
+    if value is None or value == "":
+        return "date is required (YYYY-MM-DD)"
+    # strptime alone also accepts '2026-2-3' and Unicode digits, so check the shape first.
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        return "date must be in YYYY-MM-DD format"
+    try:
+        datetime.strptime(value, "%Y-%m-%d")
+    except ValueError:
+        return "date is not a real calendar date"
+    return None
+
+
 @app.route("/api/courts/<int:court_id>")
 def get_court(court_id):
     with closing(get_db()) as db:
@@ -107,6 +124,33 @@ def get_court(court_id):
     if court is None:
         return jsonify({"error": "Court not found"}), 404
     return jsonify(dict(court))
+
+
+# AI-assisted (Claude Code)
+@app.route("/api/courts/<int:court_id>/slots")
+def get_slots(court_id):
+    # One item per hour 6..21. Every hour covered by a 'booked' booking is unavailable.
+    with closing(get_db()) as db:
+        court = get_active_court(db, court_id)
+        if court is None:
+            return jsonify({"error": "Court not found"}), 404
+
+        date = request.args.get("date")
+        problem = validate_date(date)
+        if problem:
+            return jsonify({"error": "Validation failed", "details": {"date": problem}}), 400
+
+        booked = db.execute(
+            "SELECT start_hour, hours FROM bookings "
+            "WHERE court_id = ? AND play_date = ? AND status = 'booked'",
+            (court_id, date),
+        ).fetchall()
+
+    taken = set()
+    for row in booked:
+        taken.update(range(row["start_hour"], row["start_hour"] + row["hours"]))
+    slots = [{"hour": h, "available": h not in taken} for h in range(6, 22)]
+    return jsonify({"court_id": court_id, "date": date, "slots": slots})
 
 
 # Top-level (not inside __main__) so gunicorn on the live host also builds the database.
